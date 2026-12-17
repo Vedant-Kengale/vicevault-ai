@@ -71,7 +71,7 @@ export function StudioOverviewPage({
 
   const handleExport = (clip) => {
     showToast({
-      title: 'Queued 9:16 Render',
+      title: `Queued ${clip.aspectRatio} Render`,
       description: `${clip.title} (${clip.platform}) added to export queue.`,
       variant: 'vice',
     })
@@ -110,8 +110,8 @@ export function StudioOverviewPage({
               Enter the <span className="vice-brand-text">World of Vice.</span>
             </h1>
             <p className="text-sm leading-relaxed text-vice-muted sm:text-base">
-              Turn raw Leonida gameplay, chase sequences, and stream VODs into 9:16 vertical shorts
-              with AI virality scoring, smart HUD framing, and kinetic captions.
+              Turn raw Leonida gameplay, Kick streams, and VODs into 9:16 vertical shorts or 16:9
+              stream clips with AI virality scoring, smart HUD framing, and kinetic captions.
             </p>
           </div>
 
@@ -204,7 +204,7 @@ export function StudioOverviewPage({
               Showing {filteredClips.length} of {DEMO_CLIPS.length} preview clips
             </p>
           </div>
-          <Badge variant="neutral">9:16 Safe-Zone Ready</Badge>
+          <Badge variant="neutral">TikTok • Shorts • Reels • Kick</Badge>
         </div>
 
         {showSkeletons ? (

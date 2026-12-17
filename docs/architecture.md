@@ -2,7 +2,7 @@
 
 ## Overview
 
-VICEVAULT AI transforms long-form GTA VI gameplay recordings, trailers, and streams into vertical 9:16 short-form clips ready for TikTok, YouTube Shorts, and Instagram Reels.
+VICEVAULT AI transforms long-form GTA VI gameplay recordings, trailers, and Kick/gaming streams into vertical 9:16 short-form clips and 16:9 highlights ready for TikTok, YouTube Shorts, Instagram Reels, and Kick.
 
 ## Directory Layout
 

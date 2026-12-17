@@ -58,7 +58,7 @@ function StudioRoutes() {
             element={
               <SectionPlaceholderPage
                 title="Clip Vault"
-                description="Full searchable library of generated 9:16 GTA VI shorts, virality breakdowns, and batch exports will live here in the upcoming milestone."
+                description="Full searchable library of generated 9:16 & 16:9 GTA VI clips for TikTok, Shorts, Reels, and Kick will live here in the upcoming milestone."
                 badge="PHASE 4 MODULE"
               />
             }
@@ -118,13 +118,13 @@ function StudioRoutes() {
               onClick={() => {
                 showToast({
                   title: 'Export Started',
-                  description: `Rendering ${activeClip?.title} with ${captionPreset} captions.`,
+                  description: `Rendering ${activeClip?.title} (${activeClip?.aspectRatio}) with ${captionPreset} captions.`,
                   variant: 'vice',
                 })
                 setActiveClip(null)
               }}
             >
-              Export 9:16 Clip
+              Export {activeClip?.aspectRatio ?? '9:16'} Clip
             </Button>
           </>
         }
@@ -132,7 +132,14 @@ function StudioRoutes() {
         {activeClip && (
           <div className="space-y-4">
             <div className="flex items-center justify-center rounded-xl border border-white/10 bg-vice-obsidian/90 p-4">
-              <div className="relative flex aspect-[9/16] h-[340px] flex-col justify-between overflow-hidden rounded-2xl border border-vice-purple/35 bg-gradient-to-br from-purple-950/90 via-vice-charcoal to-cyan-950/80 p-3 shadow-[0_0_32px_rgba(168,85,247,0.22)]">
+              <div
+                className={[
+                  'relative flex flex-col justify-between overflow-hidden rounded-2xl border border-vice-purple/35 bg-gradient-to-br from-purple-950/90 via-vice-charcoal to-cyan-950/80 p-3 shadow-[0_0_32px_rgba(168,85,247,0.22)]',
+                  activeClip.aspectRatio === '16:9'
+                    ? 'aspect-video w-full'
+                    : 'aspect-[9/16] h-[340px]',
+                ].join(' ')}
+              >
                 <div className="flex items-center justify-between text-[10px] font-mono text-vice-muted">
                   <span>{activeClip.aspectRatio}</span>
                   <span className="text-vice-blue">{activeClip.duration}</span>
@@ -143,7 +150,9 @@ function StudioRoutes() {
                     <Play className="ml-0.5 h-5 w-5 fill-current" />
                   </div>
                   <p className="mt-2.5 font-mono text-[10px] text-vice-blue">
-                    9:16 Safe-Zone Preview
+                    {activeClip.aspectRatio === '16:9'
+                      ? `${activeClip.platform} Widescreen Preview`
+                      : '9:16 Safe-Zone Preview'}
                   </p>
                 </div>
 

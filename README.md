@@ -1,6 +1,6 @@
 # VICEVAULT AI
 
-AI-powered GTA VI video clipping, gaming stream highlight detection, and short-form viral studio platform (TikTok, YouTube Shorts, Instagram Reels).
+AI-powered GTA VI video clipping, gaming stream highlight detection, and short-form viral studio platform (TikTok, YouTube Shorts, Instagram Reels, and Kick).
 
 ## Project Structure
 

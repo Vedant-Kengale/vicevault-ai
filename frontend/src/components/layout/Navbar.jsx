@@ -1,5 +1,6 @@
 import { Bell, Menu, Plus, Sparkles } from 'lucide-react'
 import { FaTiktok, FaYoutube, FaInstagram } from 'react-icons/fa'
+import { SiKick } from 'react-icons/si'
 import { Button, Dropdown, SearchBar } from '../ui'
 
 const PLATFORM_OPTIONS = [
@@ -21,6 +22,12 @@ const PLATFORM_OPTIONS = [
     label: 'Instagram Reels',
     description: '9:16 • High-contrast hook',
     icon: <FaInstagram className="h-3.5 w-3.5 text-vice-purple" />,
+  },
+  {
+    value: 'kick',
+    label: 'Kick Clips',
+    description: '16:9 & 9:16 • Stream VODs',
+    icon: <SiKick className="h-3.5 w-3.5 text-[#53FC18]" />,
   },
 ]
 

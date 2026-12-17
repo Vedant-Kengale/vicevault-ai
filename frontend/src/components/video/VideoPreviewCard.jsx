@@ -1,5 +1,14 @@
 import { Clock, Flame, Play, Scissors, Share2, Sparkles } from 'lucide-react'
+import { FaInstagram, FaTiktok, FaYoutube } from 'react-icons/fa'
+import { SiKick } from 'react-icons/si'
 import { Badge, Button, Card } from '../ui'
+
+const PLATFORM_ICON_MAP = {
+  tiktok: <FaTiktok className="h-3 w-3 text-vice-pink" />,
+  shorts: <FaYoutube className="h-3 w-3 text-rose-400" />,
+  reels: <FaInstagram className="h-3 w-3 text-vice-purple" />,
+  kick: <SiKick className="h-3 w-3 text-[#53FC18]" />,
+}
 
 export function VideoPreviewCard({
   clip,
@@ -14,6 +23,7 @@ export function VideoPreviewCard({
     aspectRatio = '9:16',
     viralityScore = 94,
     platform = 'TikTok',
+    platformKey = 'tiktok',
     tags = [],
     timecode = '00:14:12 - 00:14:54',
     accent = 'purple',
@@ -79,8 +89,8 @@ export function VideoPreviewCard({
           <span className="rounded-md bg-black/65 px-2 py-0.5 font-mono text-[10px] text-vice-muted backdrop-blur-sm">
             {timecode}
           </span>
-          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-vice-blue">
-            <Sparkles className="h-3 w-3" />
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-vice-text">
+            {PLATFORM_ICON_MAP[platformKey] ?? <Sparkles className="h-3 w-3 text-vice-blue" />}
             {platform}
           </span>
         </div>
