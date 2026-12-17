@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, Eye, EyeOff, LogIn, Sparkles } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { AlertTriangle, Eye, EyeOff, LogIn, Sparkles } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -13,19 +13,21 @@ import {
   getInputClass,
   useToast,
 } from '../components/ui'
-import { useMockAuth } from '../context/authContext'
+import { useAuth } from '../context/authContext'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { showToast } = useToast()
-  const { loginMock } = useMockAuth()
+  const { signIn, isSupabaseConfigured } = useAuth()
+
+  const redirectTo = location.state?.from?.pathname || '/'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(true)
   const [errors, setErrors] = useState({})
   const [authError, setAuthError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -42,26 +44,26 @@ export function LoginPage() {
     return Object.keys(nextErrors).length === 0
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     setAuthError('')
     if (!validate()) return
 
     setSubmitting(true)
-    window.setTimeout(() => {
-      setSubmitting(false)
-      if (password === 'wrongpass') {
-        setAuthError('Simulated auth error: Invalid mock credentials (try any other 6+ char password).')
-        return
-      }
-      loginMock({ email: email.trim(), rememberMe })
-      showToast({
-        title: 'Signed In (Mock Session)',
-        description: `Welcome back to Vice City, ${email.trim()}.`,
-        variant: 'success',
-      })
-      navigate('/')
-    }, 550)
+    const { error } = await signIn({ email: email.trim(), password })
+    setSubmitting(false)
+
+    if (error) {
+      setAuthError(error)
+      return
+    }
+
+    showToast({
+      title: isSupabaseConfigured ? 'Signed In' : 'Signed In (Demo Auth Mode)',
+      description: `Welcome back to Vice City, ${email.trim()}.`,
+      variant: 'success',
+    })
+    navigate(redirectTo, { replace: true })
   }
 
   const handleDemoFill = () => {
@@ -74,15 +76,13 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center vice-ambient-bg px-4 py-10">
       <div className="w-full max-w-md space-y-5">
-        <div className="flex items-center justify-between">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-vice-muted transition-colors hover:text-white"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Dashboard
-          </Link>
-          <Badge variant="warning">MOCK AUTH PREVIEW</Badge>
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-display text-xs font-semibold tracking-wider text-vice-muted">
+            VICEVAULT AI AUTH
+          </span>
+          <Badge variant={isSupabaseConfigured ? 'success' : 'warning'} dot>
+            {isSupabaseConfigured ? 'SUPABASE AUTH LIVE' : 'DEMO MODE (ADD .ENV KEYS)'}
+          </Badge>
         </div>
 
         <Card variant="glow" className="overflow-hidden">
@@ -93,7 +93,9 @@ export function LoginPage() {
             </div>
             <CardTitle className="text-xl">Sign in to VICEVAULT AI</CardTitle>
             <CardDescription>
-              Enter the World of Vice. (Local mock session — Supabase Auth connects in backend phase)
+              {isSupabaseConfigured
+                ? 'Enter the World of Vice with your Supabase account.'
+                : 'Enter the World of Vice. Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in .env for live Supabase Auth.'}
             </CardDescription>
           </CardHeader>
 
@@ -154,22 +156,18 @@ export function LoginPage() {
               </FormField>
 
               <div className="flex items-center justify-between text-xs">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-vice-muted">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded accent-vice-purple"
-                  />
-                  Keep mock session active
-                </label>
-                <button
-                  type="button"
-                  onClick={handleDemoFill}
-                  className="font-medium text-vice-blue hover:underline cursor-pointer"
-                >
-                  Fill Demo Creator
-                </button>
+                <Link to="/forgot-password" className="font-medium text-vice-blue hover:underline">
+                  Forgot password?
+                </Link>
+                {!isSupabaseConfigured && (
+                  <button
+                    type="button"
+                    onClick={handleDemoFill}
+                    className="font-medium text-vice-purple hover:underline cursor-pointer"
+                  >
+                    Fill Demo Creator
+                  </button>
+                )}
               </div>
 
               <Button
@@ -180,7 +178,7 @@ export function LoginPage() {
                 leftIcon={<LogIn className="h-4 w-4" />}
                 className="w-full"
               >
-                {submitting ? 'Signing In...' : 'Sign In (Mock)'}
+                {submitting ? 'Signing In...' : 'Sign In'}
               </Button>
             </form>
 

@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Captions,
   ChevronLeft,
@@ -7,7 +7,7 @@ import {
   Film,
   LayoutDashboard,
   Link2,
-  LogIn,
+  LogOut,
   Scissors,
   Settings,
   Sparkles,
@@ -15,6 +15,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react'
+import { useAuth } from '../../context/authContext'
 import { PulseBar } from '../ui/Loader'
 
 const NAV_ITEMS = [
@@ -35,6 +36,15 @@ export function Sidebar({
   mobileOpen = false,
   onCloseMobile,
 }) {
+  const navigate = useNavigate()
+  const { signOut } = useAuth()
+
+  const handleSignOut = async () => {
+    await signOut()
+    onCloseMobile?.()
+    navigate('/login', { replace: true })
+  }
+
   const sidebarContent = (isMobile = false) => {
     const isCompact = !isMobile && collapsed
 
@@ -147,23 +157,19 @@ export function Sidebar({
           ))}
 
           <div className="pt-2">
-            <NavLink
-              to="/login"
-              onClick={() => isMobile && onCloseMobile?.()}
-              title={isCompact ? 'Auth Preview (Login)' : undefined}
-              className={({ isActive }) =>
-                [
-                  'group flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium transition-all duration-200',
-                  isCompact ? 'justify-center px-2' : '',
-                  isActive
-                    ? 'bg-vice-blue/15 text-white border border-vice-blue/35'
-                    : 'text-vice-subtle border border-white/[0.06] hover:bg-white/[0.05] hover:text-vice-text',
-                ].join(' ')
-              }
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title={isCompact ? 'Sign Out' : undefined}
+              className={[
+                'group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium transition-all duration-200 cursor-pointer',
+                'text-vice-subtle border border-white/[0.06] hover:border-rose-500/35 hover:bg-rose-500/10 hover:text-rose-200',
+                isCompact ? 'justify-center px-2' : '',
+              ].join(' ')}
             >
-              <LogIn className="h-4 w-4 shrink-0 text-vice-blue" />
-              {!isCompact && <span className="truncate">Login / Register</span>}
-            </NavLink>
+              <LogOut className="h-4 w-4 shrink-0 text-rose-400" />
+              {!isCompact && <span className="truncate">Sign Out</span>}
+            </button>
           </div>
         </nav>
 

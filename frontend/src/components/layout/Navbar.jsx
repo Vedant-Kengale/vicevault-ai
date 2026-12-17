@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { Bell, Menu, Plus, Sparkles } from 'lucide-react'
 import { FaTiktok, FaYoutube, FaInstagram } from 'react-icons/fa'
 import { SiKick } from 'react-icons/si'
-import { useMockAuth } from '../../context/authContext'
+import { useAuth } from '../../context/authContext'
 import { Button, Dropdown, SearchBar } from '../ui'
 
 const PLATFORM_OPTIONS = [
@@ -43,7 +43,7 @@ export function Navbar({
   onNotifyClick,
 }) {
   const navigate = useNavigate()
-  const { user } = useMockAuth()
+  const { user } = useAuth()
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-vice-charcoal/80 backdrop-blur-xl">

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { Film, Flame, Link2, Play, Scissors, Sparkles, Wand2 } from 'lucide-react'
+import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { AppShell } from './components/layout/AppShell'
 import { Badge, Button, Card, Dropdown, Modal, PulseBar, ToastProvider, useToast } from './components/ui'
 import { AuthProvider } from './context/AuthProvider'
@@ -10,10 +11,12 @@ import { ClipEditorPage } from './pages/ClipEditorPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DesignSystemPage } from './pages/DesignSystemPage'
 import { DiscoverStreamsPage } from './pages/DiscoverStreamsPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { ImportLinkPage } from './pages/ImportLinkPage'
 import { LoginPage } from './pages/LoginPage'
 import { MyClipsPage } from './pages/MyClipsPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { UserProfilePage } from './pages/UserProfilePage'
 import { DEMO_PLATFORM_LINKS, detectPlatformFromUrl } from './utils/platformLink'
@@ -368,7 +371,16 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/*" element={<StudioShellLayout />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route
+        path="/*"
+        element={
+          <ProtectedRoute>
+            <StudioShellLayout />
+          </ProtectedRoute>
+        }
+      />
     </Routes>
   )
 }
