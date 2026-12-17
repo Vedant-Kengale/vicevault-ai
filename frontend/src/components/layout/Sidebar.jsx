@@ -1,25 +1,29 @@
 import { NavLink } from 'react-router-dom'
 import {
+  Captions,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Film,
-  Flame,
   LayoutDashboard,
-  Palette,
+  Scissors,
   Settings,
   Sparkles,
   UploadCloud,
+  Wand2,
   X,
 } from 'lucide-react'
 import { PulseBar } from '../ui/Loader'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Studio Overview', icon: LayoutDashboard, badge: null },
-  { to: '/vault', label: 'Clip Vault', icon: Film, badge: '12' },
-  { to: '/upload', label: 'Ingest & AI Scan', icon: UploadCloud, badge: null },
-  { to: '/trends', label: 'Virality Radar', icon: Flame, badge: 'HOT' },
-  { to: '/design-system', label: 'Design System', icon: Palette, badge: null },
-  { to: '/settings', label: 'Workspace Settings', icon: Settings, badge: null },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, badge: null },
+  { to: '/discover', label: 'Discover Streams', icon: Compass, badge: 'LIVE' },
+  { to: '/upload', label: 'Upload Video', icon: UploadCloud, badge: null },
+  { to: '/ai-detection', label: 'AI Clip Detection', icon: Wand2, badge: null },
+  { to: '/editor', label: 'Clip Editor', icon: Scissors, badge: null },
+  { to: '/my-clips', label: 'My Clips', icon: Film, badge: '14' },
+  { to: '/captions', label: 'AI Caption Generator', icon: Captions, badge: null },
+  { to: '/settings', label: 'Settings', icon: Settings, badge: null },
 ]
 
 export function Sidebar({
@@ -82,10 +86,10 @@ export function Sidebar({
         </div>
 
         {/* Primary Navigation */}
-        <nav aria-label="Primary Navigation" className="flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
+        <nav aria-label="Primary Navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {!isCompact && (
             <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-vice-subtle">
-              Workspace
+              Studio Navigation
             </p>
           )}
           {NAV_ITEMS.map(({ to, label, icon: Icon, badge }) => (
@@ -126,7 +130,7 @@ export function Sidebar({
                     <span
                       className={[
                         'rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold',
-                        badge === 'HOT'
+                        badge === 'LIVE'
                           ? 'bg-vice-pink/20 text-pink-300 border border-vice-pink/35'
                           : 'bg-white/[0.07] text-vice-muted',
                       ].join(' ')}
@@ -155,7 +159,7 @@ export function Sidebar({
                 <PulseBar progress={74} label="Monthly Render Quota" />
               </div>
               <p className="mt-2 font-mono text-[10px] text-vice-subtle">
-                148 / 200 mins processed
+                148 / 200 mins (Demo)
               </p>
             </div>
           </div>

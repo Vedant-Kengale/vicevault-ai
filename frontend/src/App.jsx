@@ -1,23 +1,31 @@
 import { useState } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { Film, Flame, Play, Sparkles, UploadCloud } from 'lucide-react'
+import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { Film, Flame, Play, Scissors, Sparkles, UploadCloud } from 'lucide-react'
 import { AppShell } from './components/layout/AppShell'
 import { Badge, Button, Dropdown, Modal, PulseBar, ToastProvider, useToast } from './components/ui'
+import { AiDetectionPage } from './pages/AiDetectionPage'
+import { CaptionGeneratorPage } from './pages/CaptionGeneratorPage'
+import { ClipEditorPage } from './pages/ClipEditorPage'
+import { DashboardPage } from './pages/DashboardPage'
 import { DesignSystemPage } from './pages/DesignSystemPage'
-import { SectionPlaceholderPage } from './pages/SectionPlaceholderPage'
-import { StudioOverviewPage } from './pages/StudioOverviewPage'
+import { DiscoverStreamsPage } from './pages/DiscoverStreamsPage'
+import { MyClipsPage } from './pages/MyClipsPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { UploadVideoPage } from './pages/UploadVideoPage'
 
 const PRESET_OPTIONS = [
   { value: 'vice-neon', label: 'Vice Neon Pop', description: 'Purple + cyan word highlights' },
+  { value: 'kick-bold', label: 'Kick Bold Stream', description: 'High-contrast #53FC18 accent' },
   { value: 'clean-pro', label: 'Clean Pro Bold', description: 'High-contrast white + pink hook' },
-  { value: 'hud-minimal', label: 'HUD Minimal', description: 'Subtle bottom safe-zone captions' },
 ]
 
 function StudioRoutes() {
   const { showToast } = useToast()
+  const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
   const [platformFilter, setPlatformFilter] = useState('all')
   const [activeClip, setActiveClip] = useState(null)
+  const [activeProject, setActiveProject] = useState(null)
   const [newClipModalOpen, setNewClipModalOpen] = useState(false)
   const [captionPreset, setCaptionPreset] = useState('vice-neon')
 
@@ -41,60 +49,104 @@ function StudioRoutes() {
           <Route
             path="/"
             element={
-              <StudioOverviewPage
+              <DashboardPage
                 searchQuery={searchQuery}
                 platformFilter={platformFilter}
-                onPreviewClip={setActiveClip}
-                onOpenNewClipModal={() => setNewClipModalOpen(true)}
+                onInspectProject={setActiveProject}
               />
             }
           />
+          <Route
+            path="/discover"
+            element={
+              <DiscoverStreamsPage
+                searchQuery={searchQuery}
+                platformFilter={platformFilter}
+              />
+            }
+          />
+          <Route path="/upload" element={<UploadVideoPage />} />
+          <Route path="/ai-detection" element={<AiDetectionPage />} />
+          <Route path="/editor" element={<ClipEditorPage />} />
+          <Route
+            path="/my-clips"
+            element={
+              <MyClipsPage
+                searchQuery={searchQuery}
+                platformFilter={platformFilter}
+                onPreviewClip={setActiveClip}
+              />
+            }
+          />
+          <Route path="/captions" element={<CaptionGeneratorPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route
             path="/design-system"
             element={<DesignSystemPage onOpenSampleModal={() => setNewClipModalOpen(true)} />}
           />
-          <Route
-            path="/vault"
-            element={
-              <SectionPlaceholderPage
-                title="Clip Vault"
-                description="Full searchable library of generated 9:16 & 16:9 GTA VI clips for TikTok, Shorts, Reels, and Kick will live here in the upcoming milestone."
-                badge="PHASE 4 MODULE"
-              />
-            }
-          />
-          <Route
-            path="/upload"
-            element={
-              <SectionPlaceholderPage
-                title="Ingest & AI Scan"
-                description="Resumable gameplay VOD upload, Whisper transcription, and automated scene-peak detection will connect here."
-                badge="PHASE 2 MODULE"
-              />
-            }
-          />
-          <Route
-            path="/trends"
-            element={
-              <SectionPlaceholderPage
-                title="Virality Radar"
-                description="Real-time pacing metrics, hook score heuristics, and GTA VI topic tagging insights."
-                badge="ANALYTICS"
-              />
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <SectionPlaceholderPage
-                title="Workspace Settings"
-                description="Configure Supabase storage buckets, Whisper model size, and default 9:16 caption presets."
-                badge="CONFIGURATION"
-              />
-            }
-          />
         </Routes>
       </AppShell>
+
+      {/* Project Inspect Modal */}
+      <Modal
+        isOpen={Boolean(activeProject)}
+        onClose={() => setActiveProject(null)}
+        title={activeProject?.title ?? 'Project Preview'}
+        subtitle={
+          activeProject
+            ? `${activeProject.sourcePlatform} • ${activeProject.duration} • ${activeProject.lastModified}`
+            : ''
+        }
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setActiveProject(null)}>
+              Close
+            </Button>
+            <Button
+              variant="secondary"
+              leftIcon={<Scissors className="h-4 w-4" />}
+              onClick={() => {
+                setActiveProject(null)
+                navigate('/editor')
+              }}
+            >
+              Open Clip Editor
+            </Button>
+            <Button
+              variant="primary"
+              leftIcon={<Film className="h-4 w-4" />}
+              onClick={() => {
+                setActiveProject(null)
+                navigate('/my-clips')
+              }}
+            >
+              View Clips ({activeProject?.detectedClips ?? 0})
+            </Button>
+          </>
+        }
+      >
+        {activeProject && (
+          <div className="space-y-4">
+            <div className="flex aspect-video items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-purple-950/90 via-vice-charcoal to-cyan-950/80">
+              <div className="text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white">
+                  <Play className="ml-0.5 h-5 w-5 fill-current" />
+                </div>
+                <p className="mt-2 font-mono text-[11px] text-vice-blue">
+                  {activeProject.sourcePlatform} Source • {activeProject.aspectHint}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="purple">{activeProject.status}</Badge>
+              <Badge variant="blue">{activeProject.detectedClips} detected clips</Badge>
+              <Badge variant="warning">Demo Data</Badge>
+            </div>
+            <PulseBar progress={activeProject.progress} label="Analysis Progress" />
+          </div>
+        )}
+      </Modal>
 
       {/* Video Clip Preview Modal */}
       <Modal
@@ -187,7 +239,7 @@ function StudioRoutes() {
         isOpen={newClipModalOpen}
         onClose={() => setNewClipModalOpen(false)}
         title="Initialize New Clip Run"
-        subtitle="Previewing the upload and AI caption preset modal component."
+        subtitle="Jump straight into Upload Video with your preferred caption preset."
         size="md"
         footer={
           <>
@@ -200,13 +252,14 @@ function StudioRoutes() {
               onClick={() => {
                 setNewClipModalOpen(false)
                 showToast({
-                  title: 'Run Template Ready',
-                  description: `Preset "${captionPreset}" selected for upcoming upload module.`,
+                  title: 'Preset Applied',
+                  description: `Opening Upload Video with "${captionPreset}" captions.`,
                   variant: 'success',
                 })
+                navigate('/upload')
               }}
             >
-              Confirm Preset
+              Go to Upload Video
             </Button>
           </>
         }
@@ -215,10 +268,10 @@ function StudioRoutes() {
           <div className="rounded-xl border border-dashed border-vice-purple/40 bg-vice-charcoal/70 p-6 text-center">
             <UploadCloud className="mx-auto h-8 w-8 text-vice-blue" />
             <p className="mt-2 font-display text-sm font-semibold text-white">
-              Drop GTA VI MP4 / MOV gameplay recording
+              Ready for GTA VI MP4 / MOV or Kick VOD
             </p>
             <p className="mt-1 text-xs text-vice-muted">
-              Direct upload & FFmpeg pipeline connects in the next milestone
+              Select a caption theme below and proceed to Upload Video
             </p>
           </div>
 
@@ -230,7 +283,7 @@ function StudioRoutes() {
             className="w-full"
           />
 
-          <PulseBar progress={100} label="Design System Modal Ready" />
+          <PulseBar progress={100} label="Vice Engine Ready" />
         </div>
       </Modal>
     </>
