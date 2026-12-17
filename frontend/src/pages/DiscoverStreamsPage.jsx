@@ -4,7 +4,11 @@ import { FaYoutube } from 'react-icons/fa'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, useToast } from '../components/ui'
 import { DISCOVER_STREAMS } from '../data/dashboardDemoData'
 
-export function DiscoverStreamsPage({ searchQuery = '', platformFilter = 'all' }) {
+export function DiscoverStreamsPage({
+  searchQuery = '',
+  platformFilter = 'all',
+  onImportStreamLink,
+}) {
   const { showToast } = useToast()
   const q = searchQuery.trim().toLowerCase()
 
@@ -74,13 +78,18 @@ export function DiscoverStreamsPage({ searchQuery = '', platformFilter = 'all' }
                 size="sm"
                 className="w-full"
                 leftIcon={<Wand2 className="h-3.5 w-3.5" />}
-                onClick={() =>
+                onClick={() => {
+                  const demoUrl =
+                    stream.platformKey === 'kick'
+                      ? `https://kick.com/${stream.streamer.toLowerCase()}/videos/${stream.id}`
+                      : `https://www.youtube.com/watch?v=${stream.id}`
                   showToast({
-                    title: 'Stream Queued (Demo)',
-                    description: `Scanning ${stream.streamer}'s ${stream.platform} VOD for viral peaks.`,
+                    title: 'Stream Link Sent to Importer',
+                    description: `Loaded ${stream.streamer}'s ${stream.platform} link for clipping.`,
                     variant: 'vice',
                   })
-                }
+                  onImportStreamLink?.(demoUrl)
+                }}
               >
                 Scan Stream for Clips
               </Button>

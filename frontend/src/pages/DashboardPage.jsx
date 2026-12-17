@@ -8,10 +8,10 @@ import {
   Download,
   Film,
   Flame,
+  Link2,
   Play,
   Scissors,
   Sparkles,
-  UploadCloud,
   Video,
   Wand2,
 } from 'lucide-react'
@@ -194,22 +194,24 @@ export function DashboardPage({
           <Card variant="interactive" className="p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-vice-purple/15 text-vice-purple border border-vice-purple/30">
-                <UploadCloud className="h-5 w-5" />
+                <Link2 className="h-5 w-5" />
               </div>
-              <Badge variant="purple">MP4 • MOV • 4K</Badge>
+              <Badge variant="purple">Instant URL</Badge>
             </div>
-            <h3 className="mt-3 font-display text-sm font-semibold text-white">Upload Video</h3>
+            <h3 className="mt-3 font-display text-sm font-semibold text-white">
+              Import Platform Link
+            </h3>
             <p className="mt-1 text-xs text-vice-muted">
-              Ingest raw GTA VI gameplay or VOD files for Whisper transcription & cropping.
+              Paste a Kick, YouTube, TikTok, or Instagram link—skip slow file uploads and clip fast.
             </p>
             <Button
               variant="secondary"
               size="sm"
               className="mt-4 w-full"
               rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
-              onClick={() => navigate('/upload')}
+              onClick={() => navigate('/import')}
             >
-              Upload Video
+              Paste Stream Link
             </Button>
           </Card>
 

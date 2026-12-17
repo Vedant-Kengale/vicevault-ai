@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom'
-import { Film, Flame, Play, Scissors, Sparkles, UploadCloud } from 'lucide-react'
+import { Film, Flame, Link2, Play, Scissors, Sparkles, Wand2 } from 'lucide-react'
 import { AppShell } from './components/layout/AppShell'
 import { Badge, Button, Dropdown, Modal, PulseBar, ToastProvider, useToast } from './components/ui'
 import { AiDetectionPage } from './pages/AiDetectionPage'
@@ -9,9 +9,10 @@ import { ClipEditorPage } from './pages/ClipEditorPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DesignSystemPage } from './pages/DesignSystemPage'
 import { DiscoverStreamsPage } from './pages/DiscoverStreamsPage'
+import { ImportLinkPage } from './pages/ImportLinkPage'
 import { MyClipsPage } from './pages/MyClipsPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { UploadVideoPage } from './pages/UploadVideoPage'
+import { DEMO_PLATFORM_LINKS, detectPlatformFromUrl } from './utils/platformLink'
 
 const PRESET_OPTIONS = [
   { value: 'vice-neon', label: 'Vice Neon Pop', description: 'Purple + cyan word highlights' },
@@ -28,6 +29,8 @@ function StudioRoutes() {
   const [activeProject, setActiveProject] = useState(null)
   const [newClipModalOpen, setNewClipModalOpen] = useState(false)
   const [captionPreset, setCaptionPreset] = useState('vice-neon')
+  const [quickLinkUrl, setQuickLinkUrl] = useState('')
+  const [importedLinkUrl, setImportedLinkUrl] = useState('')
 
   return (
     <>
@@ -62,10 +65,33 @@ function StudioRoutes() {
               <DiscoverStreamsPage
                 searchQuery={searchQuery}
                 platformFilter={platformFilter}
+                onImportStreamLink={(url) => {
+                  setImportedLinkUrl(url)
+                  navigate('/import')
+                }}
               />
             }
           />
-          <Route path="/upload" element={<UploadVideoPage />} />
+          <Route
+            path="/import"
+            element={
+              <ImportLinkPage
+                key={importedLinkUrl || 'default'}
+                initialUrl={importedLinkUrl}
+                onPreviewClip={setActiveClip}
+              />
+            }
+          />
+          <Route
+            path="/upload"
+            element={
+              <ImportLinkPage
+                key={importedLinkUrl || 'upload-alias'}
+                initialUrl={importedLinkUrl}
+                onPreviewClip={setActiveClip}
+              />
+            }
+          />
           <Route path="/ai-detection" element={<AiDetectionPage />} />
           <Route path="/editor" element={<ClipEditorPage />} />
           <Route
@@ -238,8 +264,8 @@ function StudioRoutes() {
       <Modal
         isOpen={newClipModalOpen}
         onClose={() => setNewClipModalOpen(false)}
-        title="Initialize New Clip Run"
-        subtitle="Jump straight into Upload Video with your preferred caption preset."
+        title="New Clip Run from Link"
+        subtitle="Paste a Kick, YouTube, TikTok, or Instagram URL to start clipping immediately."
         size="md"
         footer={
           <>
@@ -248,31 +274,56 @@ function StudioRoutes() {
             </Button>
             <Button
               variant="primary"
-              leftIcon={<Film className="h-4 w-4" />}
+              leftIcon={<Wand2 className="h-4 w-4" />}
               onClick={() => {
+                const checked = detectPlatformFromUrl(quickLinkUrl)
+                const targetUrl = checked.valid
+                  ? checked.normalizedUrl
+                  : DEMO_PLATFORM_LINKS[0].sampleUrl
+                setImportedLinkUrl(targetUrl)
                 setNewClipModalOpen(false)
                 showToast({
-                  title: 'Preset Applied',
-                  description: `Opening Upload Video with "${captionPreset}" captions.`,
+                  title: checked.valid ? `${checked.platformLabel} Link Loaded` : 'Demo Link Loaded',
+                  description: `Ready to generate viral clips with "${captionPreset}" captions.`,
                   variant: 'success',
                 })
-                navigate('/upload')
+                navigate('/import')
               }}
             >
-              Go to Upload Video
+              Import & Generate
             </Button>
           </>
         }
       >
         <div className="space-y-4">
-          <div className="rounded-xl border border-dashed border-vice-purple/40 bg-vice-charcoal/70 p-6 text-center">
-            <UploadCloud className="mx-auto h-8 w-8 text-vice-blue" />
-            <p className="mt-2 font-display text-sm font-semibold text-white">
-              Ready for GTA VI MP4 / MOV or Kick VOD
-            </p>
-            <p className="mt-1 text-xs text-vice-muted">
-              Select a caption theme below and proceed to Upload Video
-            </p>
+          <div className="space-y-2.5 rounded-xl border border-vice-purple/35 bg-vice-charcoal/70 p-4">
+            <label
+              htmlFor="quick-clip-url"
+              className="flex items-center gap-1.5 text-xs font-medium text-vice-text"
+            >
+              <Link2 className="h-3.5 w-3.5 text-vice-blue" />
+              Stream or Video URL
+            </label>
+            <input
+              id="quick-clip-url"
+              type="url"
+              value={quickLinkUrl}
+              onChange={(event) => setQuickLinkUrl(event.target.value)}
+              placeholder="https://kick.com/... or youtube.com / tiktok.com / instagram.com"
+              className="h-10 w-full rounded-xl border border-white/15 bg-vice-obsidian px-3 text-sm text-white placeholder:text-vice-subtle focus:border-vice-blue/60 focus:outline-none"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {DEMO_PLATFORM_LINKS.map((sample) => (
+                <button
+                  key={sample.key}
+                  type="button"
+                  onClick={() => setQuickLinkUrl(sample.sampleUrl)}
+                  className="rounded-full border border-white/10 bg-vice-surface px-2.5 py-0.5 text-[11px] text-vice-muted hover:border-vice-purple/40 hover:text-white cursor-pointer"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <Dropdown
@@ -283,7 +334,7 @@ function StudioRoutes() {
             className="w-full"
           />
 
-          <PulseBar progress={100} label="Vice Engine Ready" />
+          <PulseBar progress={100} label="Instant Link Ingest Ready" />
         </div>
       </Modal>
     </>

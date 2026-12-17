@@ -12,7 +12,7 @@ VICEVAULT AI transforms long-form GTA VI gameplay recordings, trailers, and Kick
 
 ## Planned Components
 
-1. **Frontend Studio**: Upload hub, interactive timeline, transcript editor, virality score breakdown, 9:16 safe-zone preview, caption customizer, and export queue.
+1. **Frontend Studio**: Dashboard, instant platform link importer (Kick, YouTube, TikTok, Instagram URLs), interactive timeline, transcript editor, virality score breakdown, 9:16 & 16:9 preview, caption customizer, and export queue.
 2. **Backend API & Media Pipeline**:
    - FastAPI REST control plane & job orchestration
    - FFmpeg / FFprobe media extraction, scene slicing, 9:16 crop & animated subtitle burn-in

@@ -111,8 +111,8 @@ export const RECENT_ACTIVITY = [
   },
   {
     id: 'act-4',
-    title: 'Imported 2h 14m Kick stream VOD for scene & audio peak scan',
-    category: 'Stream Ingest',
+    title: 'Imported Kick stream URL (kick.com/vicecityracer/vod-941) for AI scan',
+    category: 'Link Import',
     platform: 'Kick',
     timestamp: 'Yesterday',
     tone: 'pink',

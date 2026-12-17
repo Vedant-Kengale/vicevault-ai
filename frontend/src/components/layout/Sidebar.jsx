@@ -6,10 +6,10 @@ import {
   Compass,
   Film,
   LayoutDashboard,
+  Link2,
   Scissors,
   Settings,
   Sparkles,
-  UploadCloud,
   Wand2,
   X,
 } from 'lucide-react'
@@ -18,7 +18,7 @@ import { PulseBar } from '../ui/Loader'
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, badge: null },
   { to: '/discover', label: 'Discover Streams', icon: Compass, badge: 'LIVE' },
-  { to: '/upload', label: 'Upload Video', icon: UploadCloud, badge: null },
+  { to: '/import', label: 'Import Link', icon: Link2, badge: null },
   { to: '/ai-detection', label: 'AI Clip Detection', icon: Wand2, badge: null },
   { to: '/editor', label: 'Clip Editor', icon: Scissors, badge: null },
   { to: '/my-clips', label: 'My Clips', icon: Film, badge: '14' },
