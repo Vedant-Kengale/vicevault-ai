@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Captions, Download, Sparkles } from 'lucide-react'
+import { Captions, Download, Sparkles, Wand2 } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -9,6 +9,9 @@ import {
   CardHeader,
   CardTitle,
   Dropdown,
+  FormField,
+  Spinner,
+  getInputClass,
   useToast,
 } from '../components/ui'
 
@@ -18,10 +21,19 @@ const STYLE_OPTIONS = [
   { value: 'clean-pro', label: 'Clean Pro Bold', description: 'White + pink emphasis' },
 ]
 
+const POSITION_OPTIONS = [
+  { value: 'bottom', label: 'Bottom Safe-Zone' },
+  { value: 'center', label: 'Center Viral Hook' },
+  { value: 'top', label: 'Top Header Overlay' },
+]
+
 export function CaptionGeneratorPage() {
   const { showToast } = useToast()
   const [style, setStyle] = useState('vice-neon')
+  const [position, setPosition] = useState('center')
   const [sampleText, setSampleText] = useState('WAIT UNTIL WE HIT OCEAN DRIVE AT MIDNIGHT')
+  const [textError, setTextError] = useState('')
+  const [generating, setGenerating] = useState(false)
 
   const accentClass =
     style === 'kick-bold'
@@ -30,19 +42,75 @@ export function CaptionGeneratorPage() {
         ? 'text-vice-pink'
         : 'text-vice-blue'
 
+  const alignClass =
+    position === 'top'
+      ? 'items-start pt-6'
+      : position === 'bottom'
+        ? 'items-end pb-6'
+        : 'items-center'
+
+  const validateText = () => {
+    const trimmed = sampleText.trim()
+    if (trimmed.length < 3) {
+      setTextError('Enter at least 3 characters for caption preview.')
+      return false
+    }
+    if (trimmed.length > 160) {
+      setTextError('Keep preview line at 160 characters or fewer.')
+      return false
+    }
+    setTextError('')
+    return true
+  }
+
+  const handleWhisperMock = () => {
+    if (!validateText()) return
+    setGenerating(true)
+    window.setTimeout(() => {
+      setGenerating(false)
+      setSampleText('NO WAY WE JUST OUTRAN FIVE VICE CITY INTERCEPTORS IN 4K')
+      showToast({
+        title: 'Whisper Word Timings Ready (Mock)',
+        description: 'Synced kinetic word-level timestamps in preview.',
+        variant: 'vice',
+      })
+    }, 550)
+  }
+
+  const handleExport = () => {
+    if (!validateText()) return
+    showToast({
+      title: 'ASS Preset Exported (Mock)',
+      description: `Saved "${style}" (${position}) subtitle stylesheet.`,
+      variant: 'success',
+    })
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <div className="flex items-center gap-2">
-          <Badge variant="blue" dot>
-            WHISPER ASS SUBTITLES
-          </Badge>
-          <Badge variant="warning">DEMO PREVIEW</Badge>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Badge variant="blue" dot>
+              WHISPER ASS SUBTITLES
+            </Badge>
+            <Badge variant="warning">MOCK PREVIEW</Badge>
+          </div>
+          <h1 className="mt-2 font-display text-2xl font-bold text-white">AI Caption Generator</h1>
+          <p className="mt-1 text-sm text-vice-muted">
+            Preview word-synced kinetic caption themes and placement before FFmpeg subtitle
+            burn-in.
+          </p>
         </div>
-        <h1 className="mt-2 font-display text-2xl font-bold text-white">AI Caption Generator</h1>
-        <p className="mt-1 text-sm text-vice-muted">
-          Preview word-synced kinetic caption themes before FFmpeg subtitle burn-in.
-        </p>
+
+        <Button
+          variant="secondary"
+          loading={generating}
+          leftIcon={<Wand2 className="h-4 w-4 text-vice-blue" />}
+          onClick={handleWhisperMock}
+        >
+          {generating ? 'Transcribing...' : 'Generate with Whisper (Mock)'}
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -52,39 +120,48 @@ export function CaptionGeneratorPage() {
               <Captions className="h-4 w-4 text-vice-purple" />
               Caption Configuration
             </CardTitle>
-            <CardDescription>Customize highlight theme and preview phrase.</CardDescription>
+            <CardDescription>Customize highlight theme, placement, and text.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Dropdown
-              label="Caption Theme"
-              options={STYLE_OPTIONS}
-              value={style}
-              onChange={setStyle}
-              className="w-full"
-            />
-            <div>
-              <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-vice-muted">
-                Preview Line
-              </label>
-              <input
-                type="text"
-                value={sampleText}
-                onChange={(event) => setSampleText(event.target.value)}
-                className="h-10 w-full rounded-xl border border-white/10 bg-vice-charcoal px-3.5 text-sm text-white focus:border-vice-blue/50 focus:outline-none"
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Dropdown
+                label="Caption Theme"
+                options={STYLE_OPTIONS}
+                value={style}
+                onChange={setStyle}
+                className="w-full"
+              />
+              <Dropdown
+                label="Screen Position"
+                options={POSITION_OPTIONS}
+                value={position}
+                onChange={setPosition}
+                className="w-full"
               />
             </div>
-            <Button
-              variant="primary"
-              leftIcon={<Download className="h-4 w-4" />}
-              onClick={() =>
-                showToast({
-                  title: 'ASS Preset Exported (Demo)',
-                  description: `Saved "${style}" caption stylesheet.`,
-                  variant: 'success',
-                })
-              }
+
+            <FormField
+              id="caption-line"
+              label="Preview Line"
+              hint={`${sampleText.length}/160`}
+              required
+              error={textError}
             >
-              Export .ASS Preset
+              <input
+                id="caption-line"
+                type="text"
+                value={sampleText}
+                onChange={(event) => {
+                  setSampleText(event.target.value)
+                  if (textError) setTextError('')
+                }}
+                placeholder="Type caption text to preview..."
+                className={getInputClass(Boolean(textError))}
+              />
+            </FormField>
+
+            <Button variant="primary" leftIcon={<Download className="h-4 w-4" />} onClick={handleExport}>
+              Export .ASS Preset (Mock)
             </Button>
           </CardContent>
         </Card>
@@ -95,16 +172,28 @@ export function CaptionGeneratorPage() {
               <Sparkles className="h-4 w-4 text-vice-pink" />
               Live Burn-In Preview
             </CardTitle>
-            <CardDescription>Simulated kinetic subtitle placement.</CardDescription>
+            <CardDescription>Simulated kinetic subtitle placement ({position}).</CardDescription>
           </CardHeader>
-          <CardContent className="flex min-h-[220px] items-center justify-center rounded-xl bg-gradient-to-br from-purple-950/80 via-vice-obsidian to-cyan-950/80 p-6 text-center">
-            <p className="font-display text-xl font-extrabold uppercase tracking-wide text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)]">
-              {sampleText.split(' ').map((word, idx) => (
-                <span key={`${word}-${idx}`} className={idx % 3 === 1 ? accentClass : 'text-white'}>
-                  {word}{' '}
-                </span>
-              ))}
-            </p>
+          <CardContent
+            className={[
+              'flex min-h-[250px] justify-center rounded-xl bg-gradient-to-br from-purple-950/80 via-vice-obsidian to-cyan-950/80 p-6 text-center',
+              alignClass,
+            ].join(' ')}
+          >
+            {generating ? (
+              <div className="flex items-center gap-2 self-center text-xs text-vice-blue">
+                <Spinner size="md" />
+                <span>Generating mock Whisper word timings...</span>
+              </div>
+            ) : (
+              <p className="font-display text-xl font-extrabold uppercase tracking-wide text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)]">
+                {sampleText.split(' ').map((word, idx) => (
+                  <span key={`${word}-${idx}`} className={idx % 3 === 1 ? accentClass : 'text-white'}>
+                    {word}{' '}
+                  </span>
+                ))}
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>

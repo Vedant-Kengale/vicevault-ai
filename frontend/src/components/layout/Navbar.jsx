@@ -1,6 +1,8 @@
+import { useNavigate } from 'react-router-dom'
 import { Bell, Menu, Plus, Sparkles } from 'lucide-react'
 import { FaTiktok, FaYoutube, FaInstagram } from 'react-icons/fa'
 import { SiKick } from 'react-icons/si'
+import { useMockAuth } from '../../context/authContext'
 import { Button, Dropdown, SearchBar } from '../ui'
 
 const PLATFORM_OPTIONS = [
@@ -40,6 +42,9 @@ export function Navbar({
   onOpenNewClipModal,
   onNotifyClick,
 }) {
+  const navigate = useNavigate()
+  const { user } = useMockAuth()
+
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-vice-charcoal/80 backdrop-blur-xl">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
@@ -97,15 +102,19 @@ export function Navbar({
             <span className="sm:hidden">New</span>
           </Button>
 
-          <div
-            className="hidden h-9 items-center gap-2 rounded-xl border border-white/10 bg-vice-surface/90 px-2.5 xl:flex"
-            title="Creator Workspace"
+          <button
+            type="button"
+            onClick={() => navigate(user.isAuthenticated ? '/profile' : '/login')}
+            className="hidden h-9 items-center gap-2 rounded-xl border border-white/10 bg-vice-surface/90 px-2.5 transition-colors hover:border-vice-purple/40 xl:flex cursor-pointer"
+            title={user.isAuthenticated ? 'Open User Profile' : 'Sign In'}
           >
             <div className="flex h-6 w-6 items-center justify-center rounded-lg vice-brand-gradient text-[11px] font-bold text-white">
               <Sparkles className="h-3.5 w-3.5" />
             </div>
-            <span className="text-xs font-medium text-vice-text">Vedant</span>
-          </div>
+            <span className="max-w-[96px] truncate text-xs font-medium text-vice-text">
+              {user.isAuthenticated ? user.name.split(' ')[0] : 'Sign In'}
+            </span>
+          </button>
         </div>
       </div>
     </header>

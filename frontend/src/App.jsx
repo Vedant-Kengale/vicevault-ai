@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { Film, Flame, Link2, Play, Scissors, Sparkles, Wand2 } from 'lucide-react'
 import { AppShell } from './components/layout/AppShell'
-import { Badge, Button, Dropdown, Modal, PulseBar, ToastProvider, useToast } from './components/ui'
+import { Badge, Button, Card, Dropdown, Modal, PulseBar, ToastProvider, useToast } from './components/ui'
+import { AuthProvider } from './context/AuthProvider'
 import { AiDetectionPage } from './pages/AiDetectionPage'
 import { CaptionGeneratorPage } from './pages/CaptionGeneratorPage'
 import { ClipEditorPage } from './pages/ClipEditorPage'
@@ -10,8 +11,11 @@ import { DashboardPage } from './pages/DashboardPage'
 import { DesignSystemPage } from './pages/DesignSystemPage'
 import { DiscoverStreamsPage } from './pages/DiscoverStreamsPage'
 import { ImportLinkPage } from './pages/ImportLinkPage'
+import { LoginPage } from './pages/LoginPage'
 import { MyClipsPage } from './pages/MyClipsPage'
+import { RegisterPage } from './pages/RegisterPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { UserProfilePage } from './pages/UserProfilePage'
 import { DEMO_PLATFORM_LINKS, detectPlatformFromUrl } from './utils/platformLink'
 
 const PRESET_OPTIONS = [
@@ -20,7 +24,7 @@ const PRESET_OPTIONS = [
   { value: 'clean-pro', label: 'Clean Pro Bold', description: 'High-contrast white + pink hook' },
 ]
 
-function StudioRoutes() {
+function StudioShellLayout() {
   const { showToast } = useToast()
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
@@ -76,8 +80,9 @@ function StudioRoutes() {
             path="/import"
             element={
               <ImportLinkPage
-                key={importedLinkUrl || 'default'}
+                key={`link-${importedLinkUrl || 'default'}`}
                 initialUrl={importedLinkUrl}
+                initialMode="link"
                 onPreviewClip={setActiveClip}
               />
             }
@@ -86,8 +91,9 @@ function StudioRoutes() {
             path="/upload"
             element={
               <ImportLinkPage
-                key={importedLinkUrl || 'upload-alias'}
+                key={`upload-${importedLinkUrl || 'default'}`}
                 initialUrl={importedLinkUrl}
+                initialMode="upload"
                 onPreviewClip={setActiveClip}
               />
             }
@@ -105,10 +111,26 @@ function StudioRoutes() {
             }
           />
           <Route path="/captions" element={<CaptionGeneratorPage />} />
+          <Route path="/profile" element={<UserProfilePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route
             path="/design-system"
             element={<DesignSystemPage onOpenSampleModal={() => setNewClipModalOpen(true)} />}
+          />
+          <Route
+            path="*"
+            element={
+              <Card variant="glass" className="mx-auto max-w-lg p-8 text-center">
+                <Badge variant="warning">404</Badge>
+                <h1 className="mt-3 font-display text-2xl font-bold text-white">Page Not Found</h1>
+                <p className="mt-1 text-sm text-vice-muted">
+                  The requested VICEVAULT AI studio route does not exist.
+                </p>
+                <Link to="/" className="mt-5 inline-block">
+                  <Button variant="primary">Return to Dashboard</Button>
+                </Link>
+              </Card>
+            }
           />
         </Routes>
       </AppShell>
@@ -167,7 +189,7 @@ function StudioRoutes() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="purple">{activeProject.status}</Badge>
               <Badge variant="blue">{activeProject.detectedClips} detected clips</Badge>
-              <Badge variant="warning">Demo Data</Badge>
+              <Badge variant="warning">Mock Data</Badge>
             </div>
             <PulseBar progress={activeProject.progress} label="Analysis Progress" />
           </div>
@@ -195,7 +217,7 @@ function StudioRoutes() {
               leftIcon={<Sparkles className="h-4 w-4" />}
               onClick={() => {
                 showToast({
-                  title: 'Export Started',
+                  title: 'Export Started (Mock)',
                   description: `Rendering ${activeClip?.title} (${activeClip?.aspectRatio}) with ${captionPreset} captions.`,
                   variant: 'vice',
                 })
@@ -341,11 +363,23 @@ function StudioRoutes() {
   )
 }
 
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/*" element={<StudioShellLayout />} />
+    </Routes>
+  )
+}
+
 function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <StudioRoutes />
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
   )

@@ -7,9 +7,11 @@ import {
   Film,
   LayoutDashboard,
   Link2,
+  LogIn,
   Scissors,
   Settings,
   Sparkles,
+  UserCircle2,
   Wand2,
   X,
 } from 'lucide-react'
@@ -18,11 +20,12 @@ import { PulseBar } from '../ui/Loader'
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, badge: null },
   { to: '/discover', label: 'Discover Streams', icon: Compass, badge: 'LIVE' },
-  { to: '/import', label: 'Import Link', icon: Link2, badge: null },
+  { to: '/import', label: 'Import & Upload', icon: Link2, badge: null },
   { to: '/ai-detection', label: 'AI Clip Detection', icon: Wand2, badge: null },
   { to: '/editor', label: 'Clip Editor', icon: Scissors, badge: null },
   { to: '/my-clips', label: 'My Clips', icon: Film, badge: '14' },
   { to: '/captions', label: 'AI Caption Generator', icon: Captions, badge: null },
+  { to: '/profile', label: 'User Profile', icon: UserCircle2, badge: null },
   { to: '/settings', label: 'Settings', icon: Settings, badge: null },
 ]
 
@@ -101,7 +104,7 @@ export function Sidebar({
               title={isCompact ? label : undefined}
               className={({ isActive }) =>
                 [
-                  'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200',
+                  'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200',
                   isCompact ? 'justify-center px-2' : '',
                   isActive
                     ? 'bg-vice-purple/15 text-white border border-vice-purple/30 shadow-[0_8px_20px_-12px_rgba(168,85,247,0.55)]'
@@ -142,6 +145,26 @@ export function Sidebar({
               )}
             </NavLink>
           ))}
+
+          <div className="pt-2">
+            <NavLink
+              to="/login"
+              onClick={() => isMobile && onCloseMobile?.()}
+              title={isCompact ? 'Auth Preview (Login)' : undefined}
+              className={({ isActive }) =>
+                [
+                  'group flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium transition-all duration-200',
+                  isCompact ? 'justify-center px-2' : '',
+                  isActive
+                    ? 'bg-vice-blue/15 text-white border border-vice-blue/35'
+                    : 'text-vice-subtle border border-white/[0.06] hover:bg-white/[0.05] hover:text-vice-text',
+                ].join(' ')
+              }
+            >
+              <LogIn className="h-4 w-4 shrink-0 text-vice-blue" />
+              {!isCompact && <span className="truncate">Login / Register</span>}
+            </NavLink>
+          </div>
         </nav>
 
         {/* Bottom Quota Card */}
