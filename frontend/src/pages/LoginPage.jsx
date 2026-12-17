@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Eye, EyeOff, LogIn, Sparkles } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, LogIn, Sparkles } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -14,6 +14,7 @@ import {
   useToast,
 } from '../components/ui'
 import { useAuth } from '../context/authContext'
+import { supabase } from '../lib/supabaseClient'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -31,6 +32,25 @@ export function LoginPage() {
   const [errors, setErrors] = useState({})
   const [authError, setAuthError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [dbCheckTitle, setDbCheckTitle] = useState('')
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return undefined
+    let active = true
+    supabase
+      .from('todos')
+      .select('id, title')
+      .limit(1)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (active && !error && data?.title) {
+          setDbCheckTitle(data.title)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [isSupabaseConfigured])
 
   const validate = () => {
     const nextErrors = {}
@@ -188,6 +208,13 @@ export function LoginPage() {
                 Create an account
               </Link>
             </p>
+
+            {dbCheckTitle && (
+              <div className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>DB Live: {dbCheckTitle}</span>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
