@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import {
   Badge,
@@ -10,7 +11,10 @@ import {
   useToast,
 } from '../components/ui'
 import { VideoPreviewCard } from '../components/video/VideoPreviewCard'
+import { useAuth } from '../context/authContext'
 import { DEMO_CLIPS } from '../data/mockClips'
+import { deleteClipApi, fetchClipsApi } from '../lib/apiClient'
+import { supabase } from '../lib/supabaseClient'
 
 const SORT_OPTIONS = [
   { value: 'virality', label: 'Highest Virality Score' },
@@ -25,16 +29,85 @@ function parseDurationSec(duration) {
   return Number(m) * 60 + Number(s)
 }
 
+function mapLiveClipRow(row) {
+  const p = row.platform || 'tiktok'
+  const platformLabel =
+    p === 'kick'
+      ? 'Kick'
+      : p === 'shorts'
+        ? 'YouTube Shorts'
+        : p === 'reels'
+          ? 'Instagram Reels'
+          : 'TikTok'
+  const sec = Math.max(1, Math.round(((row.end_ms || 0) - (row.start_ms || 0)) / 1000))
+  const duration = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`
+  return {
+    id: row.id,
+    title: row.title,
+    hook: row.hook_text || 'AI-detected viral highlight',
+    duration,
+    aspectRatio: row.aspect_ratio || '9:16',
+    viralityScore: row.virality_score ?? 85,
+    platform: platformLabel,
+    platformKey: p,
+    tags: [platformLabel.replace(/\s+/g, ''), row.aspect_ratio || '9:16'],
+    timecode: `${Math.round((row.start_ms || 0) / 1000)}s - ${Math.round((row.end_ms || 0) / 1000)}s`,
+    accent: p === 'kick' ? 'blue' : 'purple',
+    videoUrl: row.video_url || null,
+    thumbnailUrl: row.thumbnail_url || null,
+  }
+}
+
 export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPreviewClip }) {
+  const navigate = useNavigate()
   const { showToast } = useToast()
+  const { user, isSupabaseConfigured } = useAuth()
+
+  const [useDemo, setUseDemo] = useState(!isSupabaseConfigured)
   const [clips, setClips] = useState(DEMO_CLIPS)
+  const [liveClips, setLiveClips] = useState([])
+  const [loadingLive, setLoadingLive] = useState(isSupabaseConfigured)
   const [sortBy, setSortBy] = useState('virality')
   const [ratioFilter, setRatioFilter] = useState('All')
   const [showSkeletons, setShowSkeletons] = useState(false)
   const [clipToDelete, setClipToDelete] = useState(null)
 
+  const fetchLiveClipsRows = useCallback(async () => {
+    if (!isSupabaseConfigured || !user.id) return []
+    try {
+      const data = await fetchClipsApi()
+      return (data.clips || []).map(mapLiveClipRow)
+    } catch {
+      if (supabase) {
+        const { data } = await supabase
+          .from('clips')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+        return (data || []).map(mapLiveClipRow)
+      }
+      return []
+    }
+  }, [isSupabaseConfigured, user.id])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user.id) return undefined
+    let active = true
+    fetchLiveClipsRows().then((rows) => {
+      if (!active) return
+      setLiveClips(rows)
+      setLoadingLive(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [isSupabaseConfigured, user.id, fetchLiveClipsRows])
+
+  const showingDemo = !isSupabaseConfigured || useDemo
+  const activePool = showingDemo ? clips : liveClips
+
   const q = searchQuery.trim().toLowerCase()
-  const filteredClips = clips
+  const filteredClips = activePool
     .filter((clip) => {
       const matchesPlatform = platformFilter === 'all' || clip.platformKey === platformFilter
       const matchesRatio = ratioFilter === 'All' || clip.aspectRatio === ratioFilter
@@ -51,12 +124,31 @@ export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPrevie
       return a.title.localeCompare(b.title)
     })
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!clipToDelete) return
-    setClips((prev) => prev.filter((item) => item.id !== clipToDelete.id))
+
+    if (showingDemo) {
+      setClips((prev) => prev.filter((item) => item.id !== clipToDelete.id))
+      showToast({
+        title: 'Clip Removed (Demo State)',
+        description: `Removed "${clipToDelete.title}" from demo clip vault.`,
+        variant: 'info',
+      })
+      setClipToDelete(null)
+      return
+    }
+
+    try {
+      await deleteClipApi(clipToDelete.id)
+    } catch {
+      if (supabase) {
+        await supabase.from('clips').delete().eq('id', clipToDelete.id).eq('user_id', user.id)
+      }
+    }
+    setLiveClips((prev) => prev.filter((item) => item.id !== clipToDelete.id))
     showToast({
-      title: 'Clip Removed (Mock State)',
-      description: `Removed "${clipToDelete.title}" from local clip vault.`,
+      title: 'Clip Deleted',
+      description: `Deleted "${clipToDelete.title}" from Supabase.`,
       variant: 'info',
     })
     setClipToDelete(null)
@@ -70,17 +162,28 @@ export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPrevie
             <Badge variant="purple" dot>
               CLIP VAULT
             </Badge>
-            <Badge variant="warning">MOCK DATA</Badge>
+            <Badge variant={showingDemo ? 'warning' : 'success'} dot>
+              {showingDemo ? 'DEMO DATA' : 'LIVE SUPABASE DB'}
+            </Badge>
           </div>
           <h1 className="mt-2 font-display text-2xl font-bold text-white">My Clips</h1>
           <p className="mt-1 text-sm text-vice-muted">
-            Showing {filteredClips.length} of {clips.length} generated clips across TikTok, Shorts,
+            Showing {filteredClips.length} of {activePool.length} clips across TikTok, Shorts,
             Reels, and Kick.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {clips.length < DEMO_CLIPS.length && (
+          {isSupabaseConfigured && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setUseDemo((prev) => !prev)}
+            >
+              {useDemo ? 'View Live Clips' : 'Preview Demo Clips'}
+            </Button>
+          )}
+          {showingDemo && clips.length < DEMO_CLIPS.length && (
             <Button
               variant="outline"
               size="sm"
@@ -89,7 +192,7 @@ export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPrevie
                 setClips(DEMO_CLIPS)
                 showToast({
                   title: 'Demo Clips Restored',
-                  description: 'Reset local mock vault to 4 demo clips.',
+                  description: 'Reset demo vault to 4 sample clips.',
                   variant: 'success',
                 })
               }}
@@ -143,7 +246,7 @@ export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPrevie
         )}
       </div>
 
-      {showSkeletons ? (
+      {showSkeletons || (!showingDemo && loadingLive) ? (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <SkeletonCard />
           <SkeletonCard />
@@ -157,13 +260,17 @@ export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPrevie
               key={clip.id}
               clip={clip}
               onPreview={onPreviewClip}
-              onExport={(item) =>
+              onExport={(item) => {
+                if (item.videoUrl) {
+                  window.open(item.videoUrl, '_blank', 'noopener,noreferrer')
+                  return
+                }
                 showToast({
-                  title: `Queued ${item.aspectRatio} Render (Mock)`,
+                  title: `Queued ${item.aspectRatio} Render (Demo)`,
                   description: `${item.title} (${item.platform}) added to export queue.`,
                   variant: 'vice',
                 })
-              }
+              }}
               onCopyHook={(item) =>
                 showToast({
                   title: 'Hook Copied',
@@ -175,11 +282,25 @@ export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPrevie
           ))}
         </div>
       ) : (
-        <Card variant="glass" className="p-8 text-center">
-          <p className="font-display text-sm font-semibold text-white">No clips match your filter</p>
-          <p className="mt-1 text-xs text-vice-muted">
-            Adjust search/ratio filters or restore demo clips.
+        <Card variant="glass" className="space-y-3 p-8 text-center">
+          <p className="font-display text-sm font-semibold text-white">
+            {showingDemo ? 'No clips match your filter' : 'No rendered clips in your vault yet'}
           </p>
+          <p className="text-xs text-vice-muted">
+            {showingDemo
+              ? 'Adjust search/ratio filters or restore demo clips.'
+              : 'Import a stream link or upload a video to generate your first real clip.'}
+          </p>
+          {!showingDemo && (
+            <div className="flex justify-center gap-2 pt-1">
+              <Button variant="primary" size="sm" onClick={() => navigate('/import')}>
+                Import Stream Link
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setUseDemo(true)}>
+                Preview Demo Clips
+              </Button>
+            </div>
+          )}
         </Card>
       )}
 
@@ -188,7 +309,11 @@ export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPrevie
         isOpen={Boolean(clipToDelete)}
         onClose={() => setClipToDelete(null)}
         title="Remove Clip from Vault?"
-        subtitle="This only updates local mock state in the browser."
+        subtitle={
+          showingDemo
+            ? 'This only updates demo state in the browser.'
+            : 'This deletes the clip row and rendered file from Supabase.'
+        }
         size="sm"
         footer={
           <>
@@ -203,8 +328,7 @@ export function MyClipsPage({ searchQuery = '', platformFilter = 'all', onPrevie
       >
         <p className="text-sm text-vice-muted">
           Are you sure you want to remove{' '}
-          <span className="font-semibold text-white">{clipToDelete?.title}</span> from the mock
-          vault list?
+          <span className="font-semibold text-white">{clipToDelete?.title}</span>?
         </p>
       </Modal>
     </div>

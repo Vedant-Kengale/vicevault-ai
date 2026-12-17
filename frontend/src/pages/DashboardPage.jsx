@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -30,11 +30,13 @@ import {
   Spinner,
   useToast,
 } from '../components/ui'
+import { useAuth } from '../context/authContext'
 import {
   DASHBOARD_STATS,
   RECENT_ACTIVITY,
   RECENT_PROJECTS,
 } from '../data/dashboardDemoData'
+import { supabase } from '../lib/supabaseClient'
 
 const STAT_META = {
   'videos-analyzed': { icon: Video, color: 'text-vice-purple' },
@@ -47,6 +49,7 @@ const STATUS_BADGE_MAP = {
   Completed: 'success',
   Processing: 'blue',
   Queued: 'warning',
+  Failed: 'neutral',
 }
 
 const PLATFORM_ICON_MAP = {
@@ -58,6 +61,14 @@ const PLATFORM_ICON_MAP = {
 
 const PROJECT_STATUS_TABS = ['All', 'Completed', 'Processing', 'Queued']
 
+function normalizeDbStatus(rawStatus = 'queued') {
+  const s = String(rawStatus).toLowerCase()
+  if (s === 'completed') return 'Completed'
+  if (s === 'processing') return 'Processing'
+  if (s === 'failed') return 'Failed'
+  return 'Queued'
+}
+
 export function DashboardPage({
   searchQuery = '',
   platformFilter = 'all',
@@ -65,11 +76,130 @@ export function DashboardPage({
 }) {
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { user, isSupabaseConfigured } = useAuth()
+
   const [statusFilter, setStatusFilter] = useState('All')
   const [showSkeletons, setShowSkeletons] = useState(false)
+  const [useDemoPreview, setUseDemoPreview] = useState(!isSupabaseConfigured)
+  const [loadingDb, setLoadingDb] = useState(isSupabaseConfigured)
+  const [liveProjects, setLiveProjects] = useState([])
+  const [liveClipCount, setLiveClipCount] = useState(0)
+
+  const fetchDashboardRows = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase || !user.id) {
+      return { projects: [], clipCount: 0 }
+    }
+    const [projRes, clipsRes] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(20),
+      supabase.from('clips').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+    ])
+
+    const projects =
+      !projRes.error && projRes.data
+        ? projRes.data.map((row) => ({
+            id: row.id,
+            title: row.title,
+            sourcePlatform:
+              row.source_platform === 'kick'
+                ? 'Kick'
+                : row.source_platform === 'shorts'
+                  ? 'YouTube Shorts'
+                  : row.source_platform === 'reels'
+                    ? 'Instagram Reels'
+                    : row.source_platform === 'tiktok'
+                      ? 'TikTok'
+                      : 'Upload',
+            platformKey: row.source_platform,
+            duration: 'Auto',
+            status: normalizeDbStatus(row.status),
+            progress: row.progress ?? (row.status === 'completed' ? 100 : 10),
+            detectedClips: row.detected_clips_count ?? 0,
+            lastModified: new Date(row.updated_at).toLocaleString(),
+            accent: row.source_platform === 'kick' ? 'blue' : 'purple',
+            aspectHint: row.source_platform === 'kick' ? '16:9 / 9:16' : '9:16 Vertical',
+          }))
+        : []
+
+    const clipCount = !clipsRes.error && typeof clipsRes.count === 'number' ? clipsRes.count : 0
+    return { projects, clipCount }
+  }, [isSupabaseConfigured, user.id])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !user.id) return undefined
+    let active = true
+    fetchDashboardRows().then(({ projects, clipCount }) => {
+      if (!active) return
+      setLiveProjects(projects)
+      setLiveClipCount(clipCount)
+      setLoadingDb(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [isSupabaseConfigured, user.id, fetchDashboardRows])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !user.id) return undefined
+
+    const channel = supabase
+      .channel(`dashboard-projects-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'projects', filter: `user_id=eq.${user.id}` },
+        async () => {
+          const { projects, clipCount } = await fetchDashboardRows()
+          setLiveProjects(projects)
+          setLiveClipCount(clipCount)
+        },
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [isSupabaseConfigured, user.id, fetchDashboardRows])
+
+  const showingDemo = !isSupabaseConfigured || useDemoPreview
+  const sourceProjects = showingDemo ? RECENT_PROJECTS : liveProjects
+
+  const statsToRender = showingDemo
+    ? DASHBOARD_STATS
+    : [
+        {
+          id: 'videos-analyzed',
+          label: 'Total Videos Analyzed',
+          value: String(liveProjects.length),
+          delta: 'Live Supabase Postgres',
+        },
+        {
+          id: 'clips-generated',
+          label: 'Total Clips Generated',
+          value: String(liveClipCount),
+          delta: 'RLS user-scoped records',
+        },
+        {
+          id: 'processing-videos',
+          label: 'Processing Videos',
+          value: String(
+            liveProjects.filter((p) => p.status === 'Processing' || p.status === 'Queued').length,
+          ),
+          delta: 'Realtime pipeline active',
+        },
+        {
+          id: 'downloaded-clips',
+          label: 'Stored Clips',
+          value: String(liveClipCount),
+          delta: 'vicevault-media bucket',
+        },
+      ]
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
-  const filteredProjects = RECENT_PROJECTS.filter((project) => {
+  const filteredProjects = sourceProjects.filter((project) => {
     const matchesPlatform = platformFilter === 'all' || project.platformKey === platformFilter
     const matchesStatus = statusFilter === 'All' || project.status === statusFilter
     const matchesQuery =
@@ -99,7 +229,9 @@ export function DashboardPage({
               <Badge variant="purple" dot>
                 VICEVAULT AI DASHBOARD
               </Badge>
-              <Badge variant="warning">DEMO DATA</Badge>
+              <Badge variant={showingDemo ? 'warning' : 'success'} dot>
+                {showingDemo ? 'DEMO DATA' : 'LIVE SUPABASE DB'}
+              </Badge>
             </div>
             <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
               Enter the <span className="vice-brand-text">World of Vice.</span>
@@ -111,18 +243,27 @@ export function DashboardPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {isSupabaseConfigured && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setUseDemoPreview((prev) => !prev)}
+              >
+                {useDemoPreview ? 'View Live DB' : 'Preview Demo Data'}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
               onClick={() => setShowSkeletons((prev) => !prev)}
             >
-              {showSkeletons ? 'Show Live Demo' : 'Preview Loading'}
+              {showSkeletons ? 'Show Cards' : 'Preview Loading'}
             </Button>
             <Button
               variant="primary"
               size="md"
               leftIcon={<Wand2 className="h-4 w-4" />}
-              onClick={() => navigate('/ai-detection')}
+              onClick={() => navigate('/import')}
             >
               Generate Clips
             </Button>
@@ -132,7 +273,7 @@ export function DashboardPage({
 
       {/* Dashboard Statistics */}
       <section aria-label="Dashboard statistics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {DASHBOARD_STATS.map((stat) => {
+        {statsToRender.map((stat) => {
           const meta = STAT_META[stat.id] ?? { icon: Activity, color: 'text-vice-blue' }
           const Icon = meta.icon
           return (
@@ -152,7 +293,9 @@ export function DashboardPage({
               </div>
               <div className="mt-3 flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] text-vice-subtle">{stat.delta}</span>
-                <span className="text-[10px] font-mono uppercase text-vice-subtle">Demo</span>
+                <span className="text-[10px] font-mono uppercase text-vice-subtle">
+                  {showingDemo ? 'Demo' : 'Live'}
+                </span>
               </div>
             </Card>
           )
@@ -253,7 +396,9 @@ export function DashboardPage({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <h2 className="font-display text-lg font-semibold text-white">Recent Projects</h2>
-              <Badge variant="neutral">Demo Data</Badge>
+              <Badge variant={showingDemo ? 'neutral' : 'success'}>
+                {showingDemo ? 'Demo Data' : 'Live DB'}
+              </Badge>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter projects by status">
@@ -280,7 +425,7 @@ export function DashboardPage({
             </div>
           </div>
 
-          {showSkeletons ? (
+          {showSkeletons || (!showingDemo && loadingDb) ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <SkeletonCard />
               <SkeletonCard />
@@ -297,7 +442,6 @@ export function DashboardPage({
 
                 return (
                   <Card key={project.id} variant="interactive" className="group flex flex-col overflow-hidden">
-                    {/* Video Thumbnail */}
                     <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/[0.07] bg-vice-charcoal">
                       <div className={['absolute inset-0 bg-gradient-to-br', thumbGradient].join(' ')} />
                       <div
@@ -341,7 +485,6 @@ export function DashboardPage({
                       </div>
                     </div>
 
-                    {/* Project Metadata */}
                     <div className="flex flex-1 flex-col justify-between p-4">
                       <div>
                         <h3 className="font-display line-clamp-1 text-sm font-semibold text-white">
@@ -385,13 +528,27 @@ export function DashboardPage({
               })}
             </div>
           ) : (
-            <Card variant="glass" className="p-8 text-center">
+            <Card variant="glass" className="space-y-3 p-8 text-center">
               <p className="font-display text-sm font-semibold text-white">
-                No recent projects match your active filters
+                {showingDemo
+                  ? 'No recent projects match your active filters'
+                  : 'No projects in your live Supabase workspace yet'}
               </p>
-              <p className="mt-1 text-xs text-vice-muted">
-                Reset status tabs, search text, or platform filter to view all demo projects.
+              <p className="text-xs text-vice-muted">
+                {showingDemo
+                  ? 'Reset status tabs, search text, or platform filter to view all demo projects.'
+                  : 'Paste a Kick/YouTube/TikTok/Instagram link or upload a video to create your first real project.'}
               </p>
+              {!showingDemo && (
+                <div className="flex justify-center gap-2 pt-1">
+                  <Button variant="primary" size="sm" onClick={() => navigate('/import')}>
+                    Import First Link
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setUseDemoPreview(true)}>
+                    Preview Demo Data
+                  </Button>
+                </div>
+              )}
             </Card>
           )}
         </section>
@@ -400,7 +557,9 @@ export function DashboardPage({
         <section aria-label="Recent activity" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-semibold text-white">Recent Activity</h2>
-            <Badge variant="neutral">Demo Data</Badge>
+            <Badge variant={showingDemo ? 'neutral' : 'blue'}>
+              {showingDemo ? 'Demo Data' : 'Sample Feed'}
+            </Badge>
           </div>
 
           <Card variant="glass">
@@ -449,7 +608,7 @@ export function DashboardPage({
                 className="w-full"
                 onClick={() => navigate('/my-clips')}
               >
-                Browse All Generated Clips
+                Browse All Clips
               </Button>
             </CardContent>
           </Card>

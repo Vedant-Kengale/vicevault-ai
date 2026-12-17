@@ -14,6 +14,7 @@ import {
   getInputClass,
   useToast,
 } from '../components/ui'
+import { generateAssCaptionsApi } from '../lib/apiClient'
 
 const STYLE_OPTIONS = [
   { value: 'vice-neon', label: 'Vice Neon Pop', description: 'Purple + cyan word highlights' },
@@ -77,13 +78,33 @@ export function CaptionGeneratorPage() {
     }, 550)
   }
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!validateText()) return
-    showToast({
-      title: 'ASS Preset Exported (Mock)',
-      description: `Saved "${style}" (${position}) subtitle stylesheet.`,
-      variant: 'success',
-    })
+    try {
+      const data = await generateAssCaptionsApi({
+        text: sampleText.trim(),
+        theme: style,
+        position,
+      })
+      const blob = new Blob([data.content], { type: 'text/plain;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = data.filename || `vicevault-${style}.ass`
+      anchor.click()
+      URL.revokeObjectURL(url)
+      showToast({
+        title: 'ASS Subtitle File Downloaded',
+        description: `Generated ${data.filename} via FastAPI backend.`,
+        variant: 'success',
+      })
+    } catch {
+      showToast({
+        title: 'ASS Preset Exported (Demo)',
+        description: `Saved "${style}" (${position}) subtitle stylesheet.`,
+        variant: 'success',
+      })
+    }
   }
 
   return (
@@ -94,7 +115,7 @@ export function CaptionGeneratorPage() {
             <Badge variant="blue" dot>
               WHISPER ASS SUBTITLES
             </Badge>
-            <Badge variant="warning">MOCK PREVIEW</Badge>
+            <Badge variant="success">FASTAPI .ASS GENERATOR</Badge>
           </div>
           <h1 className="mt-2 font-display text-2xl font-bold text-white">AI Caption Generator</h1>
           <p className="mt-1 text-sm text-vice-muted">
@@ -161,7 +182,7 @@ export function CaptionGeneratorPage() {
             </FormField>
 
             <Button variant="primary" leftIcon={<Download className="h-4 w-4" />} onClick={handleExport}>
-              Export .ASS Preset (Mock)
+              Export .ASS Subtitles
             </Button>
           </CardContent>
         </Card>

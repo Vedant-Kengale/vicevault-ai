@@ -17,7 +17,14 @@ import {
   useToast,
 } from '../components/ui'
 import { VideoPreviewCard } from '../components/video/VideoPreviewCard'
+import { useAuth } from '../context/authContext'
 import { DEMO_CLIPS } from '../data/mockClips'
+import {
+  fetchClipsApi,
+  fetchProjectStatusApi,
+  importPlatformLinkApi,
+  uploadVideoProjectApi,
+} from '../lib/apiClient'
 import { DEMO_PLATFORM_LINKS, detectPlatformFromUrl } from '../utils/platformLink'
 
 const TARGET_FORMATS = [
@@ -40,17 +47,46 @@ const PLATFORM_ICON_MAP = {
   reels: <FaInstagram className="h-4 w-4 text-vice-purple" />,
 }
 
-const PIPELINE_STEPS = [
-  'Resolving media source metadata...',
-  'Extracting audio & scanning GTA VI highlights...',
-  'Formatting 9:16 / 16:9 clips & kinetic captions...',
-]
-
 const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024
+
+function formatClipDuration(startMs = 0, endMs = 0) {
+  const sec = Math.max(1, Math.round((endMs - startMs) / 1000))
+  const m = Math.floor(sec / 60)
+  const s = sec % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+function mapBackendClip(row) {
+  const p = row.platform || 'tiktok'
+  const platformLabel =
+    p === 'kick'
+      ? 'Kick'
+      : p === 'shorts'
+        ? 'YouTube Shorts'
+        : p === 'reels'
+          ? 'Instagram Reels'
+          : 'TikTok'
+  return {
+    id: row.id,
+    title: row.title,
+    hook: row.hook_text || 'AI-detected viral highlight',
+    duration: formatClipDuration(row.start_ms, row.end_ms),
+    aspectRatio: row.aspect_ratio || '9:16',
+    viralityScore: row.virality_score ?? 88,
+    platform: platformLabel,
+    platformKey: p,
+    tags: ['AI', platformLabel.replace(/\s+/g, '')],
+    timecode: `${Math.round((row.start_ms || 0) / 1000)}s - ${Math.round((row.end_ms || 0) / 1000)}s`,
+    accent: p === 'kick' ? 'blue' : 'purple',
+    videoUrl: row.video_url || null,
+    thumbnailUrl: row.thumbnail_url || null,
+  }
+}
 
 export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPreviewClip }) {
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { isSupabaseConfigured } = useAuth()
   const timerRef = useRef(null)
   const initialDetection = detectPlatformFromUrl(initialUrl)
 
@@ -63,9 +99,11 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
   const [fileError, setFileError] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
   const [processError, setProcessError] = useState('')
+  const [backendOfflineHint, setBackendOfflineHint] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [stepIndex, setStepIndex] = useState(0)
+  const [statusMessage, setStatusMessage] = useState('Waiting to start...')
   const [generatedClips, setGeneratedClips] = useState([])
+  const [isDemoOutput, setIsDemoOutput] = useState(false)
 
   const detection = detectPlatformFromUrl(urlInput)
 
@@ -77,26 +115,28 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
     }
   }, [])
 
-  const runSimulatedPipeline = (sourceLabel) => {
+  const runDemoPipeline = (sourceLabel) => {
     if (timerRef.current) {
       window.clearInterval(timerRef.current)
     }
 
+    setBackendOfflineHint(false)
     setProcessError('')
     setGeneratedClips([])
+    setIsDemoOutput(true)
     setIsProcessing(true)
-    setProgress(22)
-    setStepIndex(0)
+    setProgress(24)
+    setStatusMessage('Simulating stream metadata & highlight scan...')
 
     let tick = 0
     timerRef.current = window.setInterval(() => {
       tick += 1
       if (tick === 1) {
-        setProgress(58)
-        setStepIndex(1)
+        setProgress(62)
+        setStatusMessage('Simulating OpenCV + Whisper highlight scoring...')
       } else if (tick === 2) {
-        setProgress(88)
-        setStepIndex(2)
+        setProgress(90)
+        setStatusMessage('Simulating 9:16 / 16:9 clip render...')
       } else {
         window.clearInterval(timerRef.current)
         timerRef.current = null
@@ -110,12 +150,54 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
         setGeneratedClips(uniqueResults)
 
         showToast({
-          title: 'Viral Clips Generated (Mock)',
-          description: `Created ${uniqueResults.length} clips from ${sourceLabel} with ${captionPreset} captions.`,
+          title: 'Demo Clips Generated',
+          description: `Previewed ${uniqueResults.length} sample clips for ${sourceLabel}.`,
           variant: 'success',
         })
       }
-    }, 350)
+    }, 320)
+  }
+
+  const pollBackendProject = (projectId) => {
+    if (timerRef.current) window.clearInterval(timerRef.current)
+
+    timerRef.current = window.setInterval(async () => {
+      try {
+        const { project } = await fetchProjectStatusApi(projectId)
+        setProgress(project.progress ?? 20)
+        setStatusMessage(`Backend pipeline: ${project.status} (${project.progress ?? 0}%)`)
+
+        if (project.status === 'completed') {
+          window.clearInterval(timerRef.current)
+          timerRef.current = null
+          setIsProcessing(false)
+          setProgress(100)
+
+          const clipsData = await fetchClipsApi()
+          const matching = (clipsData.clips || [])
+            .filter((c) => c.project_id === projectId)
+            .map(mapBackendClip)
+          setGeneratedClips(matching)
+          setIsDemoOutput(false)
+
+          showToast({
+            title: 'Clips Rendered & Uploaded',
+            description: `Saved ${matching.length} clip(s) to Supabase Storage.`,
+            variant: 'success',
+          })
+        } else if (project.status === 'failed') {
+          window.clearInterval(timerRef.current)
+          timerRef.current = null
+          setIsProcessing(false)
+          setProcessError(project.error_message || 'Backend media pipeline failed.')
+        }
+      } catch (err) {
+        window.clearInterval(timerRef.current)
+        timerRef.current = null
+        setIsProcessing(false)
+        setProcessError(err?.response?.data?.detail || err.message || 'Lost connection to backend.')
+      }
+    }, 1500)
   }
 
   const handleSampleClick = (sample) => {
@@ -123,9 +205,10 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
     setTargetPlatform(sample.key)
     setValidationError('')
     setProcessError('')
+    setBackendOfflineHint(false)
   }
 
-  const handleGenerateFromLink = (event) => {
+  const handleGenerateFromLink = async (event) => {
     event?.preventDefault()
     const checked = detectPlatformFromUrl(urlInput)
     if (!checked.valid) {
@@ -133,7 +216,36 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
       return
     }
     setValidationError('')
-    runSimulatedPipeline(`${checked.platformLabel} link`)
+    setProcessError('')
+    setBackendOfflineHint(false)
+
+    if (!isSupabaseConfigured) {
+      runDemoPipeline(`${checked.platformLabel} link`)
+      return
+    }
+
+    try {
+      setIsProcessing(true)
+      setIsDemoOutput(false)
+      setProgress(10)
+      setStatusMessage(`Submitting ${checked.platformLabel} link to FastAPI + yt-dlp...`)
+      const { project } = await importPlatformLinkApi({
+        source_url: checked.normalizedUrl,
+        target_platform: targetPlatform,
+        caption_style: captionPreset,
+      })
+      pollBackendProject(project.id)
+    } catch (err) {
+      setIsProcessing(false)
+      if (!err.response) {
+        setBackendOfflineHint(true)
+        setProcessError(
+          'Backend server (http://localhost:8000) is offline. Start vicevault-ai\\backend\\dev.ps1 to run real yt-dlp + FFmpeg + Whisper processing, or run the UI demo preview below.',
+        )
+      } else {
+        setProcessError(err.response?.data?.detail || 'Failed to submit link.')
+      }
+    }
   }
 
   const handleFileSelected = (file) => {
@@ -144,7 +256,7 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
       return
     }
     if (file.size > MAX_FILE_BYTES) {
-      setFileError('File exceeds 2 GB browser staging limit.')
+      setFileError('File exceeds 2 GB staging limit.')
       setSelectedFile(null)
       return
     }
@@ -152,14 +264,43 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
     setSelectedFile(file)
   }
 
-  const handleUploadSubmit = (event) => {
+  const handleUploadSubmit = async (event) => {
     event?.preventDefault()
     if (!selectedFile) {
       setFileError('Select a local video file first, or switch to Platform Link for instant import.')
       return
     }
     setFileError('')
-    runSimulatedPipeline(selectedFile.name)
+    setProcessError('')
+    setBackendOfflineHint(false)
+
+    if (!isSupabaseConfigured) {
+      runDemoPipeline(selectedFile.name)
+      return
+    }
+
+    try {
+      setIsProcessing(true)
+      setIsDemoOutput(false)
+      setProgress(12)
+      setStatusMessage(`Uploading ${selectedFile.name} to backend media worker...`)
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+      formData.append('target_platform', targetPlatform)
+      formData.append('caption_style', captionPreset)
+      const { project } = await uploadVideoProjectApi(formData)
+      pollBackendProject(project.id)
+    } catch (err) {
+      setIsProcessing(false)
+      if (!err.response) {
+        setBackendOfflineHint(true)
+        setProcessError(
+          'Backend server (http://localhost:8000) is offline. Start vicevault-ai\\backend\\dev.ps1 for real FFmpeg + Whisper processing, or run the UI demo preview.',
+        )
+      } else {
+        setProcessError(err.response?.data?.detail || 'Failed to upload video.')
+      }
+    }
   }
 
   return (
@@ -170,7 +311,9 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
             <Badge variant="purple" dot>
               MEDIA INGEST
             </Badge>
-            <Badge variant="warning">MOCK SIMULATION</Badge>
+            <Badge variant={isSupabaseConfigured ? 'success' : 'warning'}>
+              {isSupabaseConfigured ? 'SUPABASE + FFMPEG READY' : 'DEMO SIMULATION'}
+            </Badge>
           </div>
           <h1 className="mt-2 font-display text-2xl font-bold text-white sm:text-3xl">
             Import Link or Upload Video
@@ -184,11 +327,12 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
         <Button
           variant="outline"
           size="sm"
-          onClick={() =>
+          onClick={() => {
+            setBackendOfflineHint(false)
             setProcessError((prev) =>
               prev ? '' : 'Simulated ingest error: Stream URL timed out or video codec unsupported.',
             )
-          }
+          }}
         >
           {processError ? 'Clear Error' : 'Test Error State'}
         </Button>
@@ -246,7 +390,7 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
           <CardDescription>
             {ingestMode === 'link'
               ? 'Supports Kick VODs/clips, YouTube streams/videos, TikTok links, and Instagram Reels.'
-              : 'Supports MP4, MOV, MKV, and WebM recordings up to 2 GB (mock upload preview).'}
+              : 'Supports MP4, MOV, MKV, and WebM recordings up to 2 GB.'}
           </CardDescription>
         </CardHeader>
 
@@ -254,15 +398,26 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
           {processError && (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200"
             >
               <span className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
                 {processError}
               </span>
-              <Button variant="outline" size="sm" onClick={() => setProcessError('')}>
-                Dismiss
-              </Button>
+              <div className="flex items-center gap-2">
+                {backendOfflineHint && (
+                  <Button
+                    variant="accent"
+                    size="sm"
+                    onClick={() => runDemoPipeline(selectedFile?.name || 'Demo Link')}
+                  >
+                    Run Demo Preview
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" onClick={() => setProcessError('')}>
+                  Dismiss
+                </Button>
+              </div>
             </div>
           )}
 
@@ -329,7 +484,7 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-medium text-vice-subtle">Try demo link:</span>
+                <span className="text-[11px] font-medium text-vice-subtle">Try sample link:</span>
                 {DEMO_PLATFORM_LINKS.map((sample) => (
                   <button
                     key={sample.key}
@@ -387,7 +542,8 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
                     : 'Click to browse a GTA VI MP4 / MOV / MKV / WebM file'}
                 </p>
                 <p className="mt-1 text-xs text-vice-muted">
-                  Validated locally — backend resumable storage connects in the API milestone
+                  Processes locally via FastAPI + FFmpeg + Whisper and saves clips to Supabase
+                  Storage
                 </p>
                 <input
                   type="file"
@@ -436,9 +592,9 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
             <div className="rounded-xl border border-vice-blue/30 bg-vice-charcoal/80 p-4">
               <div className="mb-2 flex items-center gap-2 text-xs font-medium text-vice-blue">
                 <Spinner size="sm" />
-                <span>{PIPELINE_STEPS[stepIndex]}</span>
+                <span>{statusMessage}</span>
               </div>
-              <PulseBar progress={progress} label="Clip Generation Pipeline (Mock)" />
+              <PulseBar progress={progress} label="Clip Generation Pipeline" />
             </div>
           )}
         </CardContent>
@@ -452,7 +608,9 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
               <h2 className="font-display text-lg font-semibold text-white">
                 Generated Viral Clips
               </h2>
-              <Badge variant="warning">Mock Output</Badge>
+              <Badge variant={isDemoOutput ? 'warning' : 'success'}>
+                {isDemoOutput ? 'Demo Output' : 'Saved in Supabase'}
+              </Badge>
             </div>
             <Button
               variant="secondary"
@@ -472,8 +630,8 @@ export function ImportLinkPage({ initialUrl = '', initialMode = 'link', onPrevie
                 onPreview={onPreviewClip}
                 onExport={(item) =>
                   showToast({
-                    title: `Queued ${item.aspectRatio} Render (Mock)`,
-                    description: `${item.title} (${item.platform}) added to export queue.`,
+                    title: item.videoUrl ? 'Opening Download' : `Queued ${item.aspectRatio} Render`,
+                    description: `${item.title} (${item.platform}).`,
                     variant: 'vice',
                   })
                 }

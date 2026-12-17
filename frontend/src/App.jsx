@@ -235,36 +235,50 @@ function StudioShellLayout() {
         {activeClip && (
           <div className="space-y-4">
             <div className="flex items-center justify-center rounded-xl border border-white/10 bg-vice-obsidian/90 p-4">
-              <div
-                className={[
-                  'relative flex flex-col justify-between overflow-hidden rounded-2xl border border-vice-purple/35 bg-gradient-to-br from-purple-950/90 via-vice-charcoal to-cyan-950/80 p-3 shadow-[0_0_32px_rgba(168,85,247,0.22)]',
-                  activeClip.aspectRatio === '16:9'
-                    ? 'aspect-video w-full'
-                    : 'aspect-[9/16] h-[340px]',
-                ].join(' ')}
-              >
-                <div className="flex items-center justify-between text-[10px] font-mono text-vice-muted">
-                  <span>{activeClip.aspectRatio}</span>
-                  <span className="text-vice-blue">{activeClip.duration}</span>
-                </div>
-
-                <div className="flex flex-col items-center justify-center text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-[0_0_24px_rgba(34,211,238,0.45)]">
-                    <Play className="ml-0.5 h-5 w-5 fill-current" />
+              {activeClip.videoUrl ? (
+                <video
+                  src={activeClip.videoUrl}
+                  controls
+                  playsInline
+                  className={[
+                    'rounded-2xl border border-vice-purple/35 bg-black',
+                    activeClip.aspectRatio === '16:9'
+                      ? 'aspect-video w-full'
+                      : 'aspect-[9/16] h-[340px]',
+                  ].join(' ')}
+                />
+              ) : (
+                <div
+                  className={[
+                    'relative flex flex-col justify-between overflow-hidden rounded-2xl border border-vice-purple/35 bg-gradient-to-br from-purple-950/90 via-vice-charcoal to-cyan-950/80 p-3 shadow-[0_0_32px_rgba(168,85,247,0.22)]',
+                    activeClip.aspectRatio === '16:9'
+                      ? 'aspect-video w-full'
+                      : 'aspect-[9/16] h-[340px]',
+                  ].join(' ')}
+                >
+                  <div className="flex items-center justify-between text-[10px] font-mono text-vice-muted">
+                    <span>{activeClip.aspectRatio}</span>
+                    <span className="text-vice-blue">{activeClip.duration}</span>
                   </div>
-                  <p className="mt-2.5 font-mono text-[10px] text-vice-blue">
-                    {activeClip.aspectRatio === '16:9'
-                      ? `${activeClip.platform} Widescreen Preview`
-                      : '9:16 Safe-Zone Preview'}
-                  </p>
-                </div>
 
-                <div className="rounded-lg border border-dashed border-white/15 bg-black/45 px-2 py-1.5 text-center">
-                  <span className="font-display text-[11px] font-semibold uppercase tracking-wide text-white">
-                    Kinetic Vice Captions
-                  </span>
+                  <div className="flex flex-col items-center justify-center text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-[0_0_24px_rgba(34,211,238,0.45)]">
+                      <Play className="ml-0.5 h-5 w-5 fill-current" />
+                    </div>
+                    <p className="mt-2.5 font-mono text-[10px] text-vice-blue">
+                      {activeClip.aspectRatio === '16:9'
+                        ? `${activeClip.platform} Widescreen Preview`
+                        : '9:16 Safe-Zone Preview'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-dashed border-white/15 bg-black/45 px-2 py-1.5 text-center">
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-wide text-white">
+                      Kinetic Vice Captions
+                    </span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
